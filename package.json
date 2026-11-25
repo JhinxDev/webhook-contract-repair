@@ -2,7 +2,7 @@
   "name": "webhook-contract-repair",
   "version": "0.2.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "description": "A reproducible JSON mapping failure, repair, and HTTP contract test suite.",
   "type": "module",
   "engines": { "node": ">=24.15.0" },

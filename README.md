@@ -1,6 +1,7 @@
 # Webhook Contract Repair
 
 [![Verify example](https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml/badge.svg)](https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Repair a webhook payload, then test duplicate delivery and restart recovery.**
 
@@ -12,7 +13,7 @@ A small JavaScript case study for integration repair work. A nested webhook is m
 | Destination returns HTTP 422 | Destination returns HTTP 201 |
 | Type conversion and validation are absent | Quantity becomes an integer; price becomes exact integer cents |
 
-Personal synthetic project, built with AI assistance. The bug and API are constructed for this demonstration; this is not a client repair or an n8n integration.
+Built as a reproducible integration-reliability case study using synthetic local HTTP fixtures and built-in Node.js SQLite.
 
 ## Run it
 
@@ -71,12 +72,12 @@ GitHub Actions runs the same checks on Windows and Ubuntu. The badge above links
 
 This exercise begins with a parsed payload, not a public webhook receiver. The replay lab adds persistence and duplicate suppression only for a synthetic local database effect. It has no authentication, signature verification or automatic network retry. Its fixture is not production infrastructure and does not guarantee exactly-once external effects. Read the [security boundaries](SECURITY.md) and [remaining failure windows](docs/replay-lab.md) before adapting it.
 
-The code demonstrates a repair method for this scenario, not a guarantee that an unfamiliar vendor system can be fixed. A client job still requires the actual error, API contract, authorized access and agreed acceptance tests.
+Adapting this pattern to a production webhook integration requires adding provider signature verification, authentication, and target API contract tests.
 
 ## Development and provenance
 
-Run `npm run check` for syntax checks and `npm test` before changes. See [CONTRIBUTING.md](CONTRIBUTING.md) for the small maintenance workflow and [PROVENANCE.md](PROVENANCE.md) for authorship/data transparency.
+Run `npm run check` for syntax checks and `npm test` before changes. See [CONTRIBUTING.md](CONTRIBUTING.md) for the small maintenance workflow and [PROVENANCE.md](PROVENANCE.md) for scope and fixture details.
 
-This public portfolio example is not open-source licensed. See [LICENSE](LICENSE) for the explicit licence status. The npm private flag prevents accidental package publication and does not control GitHub visibility.
+MIT licensed. See [LICENSE](LICENSE) and [PROVENANCE.md](PROVENANCE.md) for scope and dependency details.
 
 Download the versioned source from [Releases](https://github.com/JhinxDev/webhook-contract-repair/releases). For a short presentation outline, see the [walkthrough](docs/walkthrough.md).
