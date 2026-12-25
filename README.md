@@ -1,19 +1,35 @@
-# Webhook Contract Repair
+<p align="center">
+  <img src="docs/assets/logo.svg" width="88" height="88" alt="Webhook Contract Repair" />
+</p>
 
-[![Verify example](https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml/badge.svg)](https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<h1 align="center">Webhook Contract Repair</h1>
 
-**Repair a webhook payload, then test duplicate delivery and restart recovery.**
+<p align="center">
+  <strong>Repair a webhook payload, then test duplicate delivery and restart recovery.</strong>
+</p>
 
-A small JavaScript case study for integration repair work. A nested webhook is mapped incorrectly and rejected by its destination. The repaired version validates the input, converts types and sends only the permitted fields.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E11D48?style=flat-square" alt="License: MIT" /></a>
+  <a href="https://github.com/JhinxDev/webhook-contract-repair/releases/latest"><img src="https://img.shields.io/github/v/release/JhinxDev/webhook-contract-repair?style=flat-square&color=A855F7" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Node.js-24.15%2B-38BDF8?style=flat-square" alt="Node.js 24.15 or newer" />
+  <a href="https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml"><img src="https://github.com/JhinxDev/webhook-contract-repair/actions/workflows/ci.yml/badge.svg" alt="Verify example" /></a>
+</p>
+
+<p align="center">
+  <a href="#run-it">Run It</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#what-a-reviewer-can-inspect">Code Tour</a> ·
+  <a href="#boundaries">Boundaries</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+**Webhook Contract Repair** is a small JavaScript case study for integration repair work, where a nested webhook is mapped incorrectly and rejected by its destination. The repaired version validates the input, converts types and sends only the permitted fields. It runs on synthetic local HTTP fixtures and built-in Node.js SQLite, with no third-party dependencies, accounts or API keys. Built by a solo developer; report edge cases or bugs on [GitHub Issues](https://github.com/JhinxDev/webhook-contract-repair/issues).
 
 | Before | After |
 | --- | --- |
 | Wrong JSON level produces an empty payload | Five validated fields match the receiving contract |
 | Destination returns HTTP 422 | Destination returns HTTP 201 |
 | Type conversion and validation are absent | Quantity becomes an integer; price becomes exact integer cents |
-
-Built as a reproducible integration-reliability case study using synthetic local HTTP fixtures and built-in Node.js SQLite.
 
 ## Run it
 
