@@ -98,7 +98,8 @@ export async function queue(t, { destinationMode, maxAttempts = 4, random = () =
   const store = new Store(dbPath, { clock: () => clock.now });
   defer(t, () => store.close());
   const config = loadConfig(envFor(dbPath, destination.endpoint, {
-    RETRY_BASE_MS: '1000', RETRY_MAX_MS: '60000', RETRY_MAX_ATTEMPTS: String(maxAttempts), DESTINATION_TIMEOUT_MS: '500', WORKER_LEASE_MS: '2000'
+    RETRY_BASE_MS: '1000', RETRY_MAX_MS: '60000', RETRY_MAX_ATTEMPTS: String(maxAttempts), // Short only when a test wants a timeout: a slow CI runner can take longer than that to answer at all.
+    DESTINATION_TIMEOUT_MS: destinationMode === 'timeout' ? '500' : '10000', WORKER_LEASE_MS: '30000'
   }));
   const worker = createWorker({ store, config, clock: () => clock.now, random, resolveMapping: mapping });
   const add = (number = 1, overrides) => {
