@@ -1,7 +1,8 @@
 # Provenance and scope
 
-This repository is a reproducible integration-reliability case study covering nested webhook payload repair, allowlisted field mapping, and durable SQLite replay suppression.
+A personal integration-reliability project, built with AI-assisted coding under the author's direction and testing. It grew from a nested-payload mapping repair into a small webhook receiver.
 
-- All payloads and fulfillment records are synthetic local fixtures (`.invalid` addresses) with no customer exports, live credentials, or external services.
-- Zero third-party npm dependencies are required at runtime or in tests.
-- Original source code and documentation are published under the [MIT License](LICENSE).
+- All payloads, orders and addresses are synthetic (`.invalid` domains). No customer exports, live credentials or external services.
+- Runtime dependencies: `@modelcontextprotocol/server` (the official MCP TypeScript SDK) and `zod`. SQLite, HTTP and the test runner are built into Node.js. The dashboard uses no libraries and loads nothing from other hosts.
+- "Stripe-style" and "GitHub-style" name the signature schemes copied. The project is not affiliated with or tested against either company.
+- Source and documentation are published under the [MIT License](LICENSE).

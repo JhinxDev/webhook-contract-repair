@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#100d18">
+  <title>Webhook deliveries</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#detail">Skip to the selected delivery</a>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.svg" alt="" width="30" height="30">
+      <h1>Webhook Contract Repair</h1>
+    </div>
+    <ul class="health" id="health" aria-label="System status"></ul>
+  </header>
+
+  <div class="controls">
+    <nav class="filters" id="filters" aria-label="Filter by status"></nav>
+    <div class="simulator" id="simulator" role="group" aria-label="Demo controls" hidden></div>
+  </div>
+
+  <main class="workspace" id="workspace">
+    <section class="pane list-pane" aria-labelledby="list-title">
+      <header class="pane-head">
+        <h2 id="list-title">Deliveries</h2>
+        <button type="button" class="button small" id="replay-dead" hidden></button>
+      </header>
+      <div class="scroll" id="list"></div>
+    </section>
+
+    <section class="pane detail-pane" id="detail" tabindex="-1" aria-label="Selected delivery"></section>
+
+    <aside class="pane activity-pane" aria-labelledby="activity-title">
+      <header class="pane-head"><h2 id="activity-title">Activity</h2></header>
+      <div class="scroll" id="activity"></div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript>This dashboard needs JavaScript. The CLI shows the same data.</noscript>
+</body>
+</html>

@@ -1,23 +1,32 @@
-# From rejected payload to accepted request
+# From a rejected order to a receiver that keeps it
 
-## Scenario
+A synthetic scenario, not client work.
 
-An order webhook carries fields under `body.order`. The receiving API expects a flat object with identifiers, integer quantity, integer cents and currency. The seeded mapper reads from the top level, so its undefined properties disappear during JSON serialization. The destination rejects the resulting `{}` with HTTP 422.
+## The bug
 
-The mismatch is visible before changing code: inspect the incoming shape, write the expected destination object, and compare the emitted request. “The API is broken” is too broad a diagnosis; the actual issue in this example is the transformation between contracts.
+An order webhook carries its fields under `body.order`. The order API expects five flat fields. The first mapping read from the top level, every property came out undefined, JSON serialisation dropped them, and the request body was `{}`. The API answered **422**.
 
-## Repair
+"The API is broken" is too broad. Putting the received payload, the sent request and the answer side by side shows the fault is the transformation between two contracts. That is why the dashboard shows those three together.
 
-The replacement validates the envelope, IDs, quantity, price and currency, then creates an explicit five-field output. Price parsing uses whole and fractional digits instead of floating-point multiplication. Customer email and internal notes stay out of the destination payload.
+## The repair
 
-The old mapper stays under fixtures to reproduce the failure. The repaired implementation lives under src. Tests drive a separate destination validator, including an actual HTTP request, so success requires agreement with the receiving contract rather than just calling the new function.
+[src/map-order.mjs](../src/map-order.mjs) reads the right level, validates each field, turns a quantity string into an integer and a decimal price into exact cents (whole and fraction parsed separately, no floating point), and builds the output field by field so customer data stays behind.
 
-## Verification
+The broken mapping is kept in [fixtures/payload.mjs](../fixtures/payload.mjs), used only by the demo and the tests, and the destination fixture validates on its own, without importing the repaired code.
 
-The regression sequence verifies rejection of the old mapping, no accepted record after that failure, acceptance of the repaired mapping, and the exact stored output. Additional cases test ambiguous input, privacy-related field exclusion and bounded transport failures. See [verification](verification.md).
+## Why fixing the mapping was not enough
 
-## Transfer to client work
+A corrected function helps the next order. The ones already rejected are still lost unless something kept them, and the same integration can lose orders in other ways. So the repair grew into a receiver:
 
-A real engagement would start with a sanitized failing execution and documented expected output. It would then require the actual vendor sandbox or runtime, access constraints, authentication, replay rules and business acceptance. This exercise cannot establish those details and does not use a client's workflow.
+| Decision | Reason |
+| --- | --- |
+| Store the signed original, map at send time | A fix applies to orders that already failed |
+| Answer 202 only after the commit | An acknowledgement the disk can keep |
+| Accept an authentic order even when its shape is wrong | Refusing it means hoping the provider keeps retrying |
+| Retry only what can succeed | A 422 sent eight times is still a 422 |
+| Lease each job, write the request before sending it | A killed process leaves evidence and the job comes back |
+| Same idempotency key on every send | The destination can tell a repeat from a new order |
 
-The public-facing claim supported by this project is: “A reproducible synthetic example of diagnosing a payload mismatch, repairing the mapping and testing the result over HTTP.” It does not establish previous paid work or production reliability.
+## Limits
+
+Delivery is at least once, not exactly once. A client project would start from a sanitised failing request and the real destination's documentation, then add that provider's schema, its error meanings, access, retention and monitoring. The [README](../README.md#what-it-does-not-do) lists what is left out.

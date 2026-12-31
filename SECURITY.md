@@ -1,13 +1,23 @@
-# Security boundaries
+# Security
 
-This is a synthetic local demonstration, not an internet-facing service. The fixture has no authentication or webhook signature check and must not be publicly deployed.
+A portfolio project on synthetic data. Review it against your own requirements before it handles real orders.
 
-Only fixed loopback HTTP destinations are accepted by the delivery helper. Redirects are not followed. Input values and outgoing fields are validated, request bodies are bounded by the fixture, and raw payloads are not included in errors. The demo deliberately prints synthetic output for inspection. Do not replace fixtures with real customer data or secrets.
+## What protects what
 
-Production adaptation would require authenticated access, source signature verification, replay defence, per-client authorization, durable storage where needed, safe idempotency and operational controls. A timeout does not establish whether an upstream service performed an action. This project therefore does not retry POSTs automatically.
+| Surface | Protection |
+| --- | --- |
+| Webhook port | Only `/hooks/:source`. HMAC-SHA256 over the raw bytes, compared in constant time, before parsing or storing. Time window on timestamped schemes. 64 KiB and depth limits |
+| Source without a secret | Closed, and indistinguishable from an unknown one |
+| Dashboard and API | Second port bound to `127.0.0.1`. `Host` checked against DNS rebinding; writes need a JSON content type and a matching `Origin`. Strict Content Security Policy |
+| Outgoing requests | One operator-set destination, https unless loopback, redirects refused, bounded by a timeout |
+| Secrets | From the environment only. The destination token is redacted from stored responses |
+| Display | Payload text is never turned into markup; control characters are stripped from terminal output |
+| Refused requests | Metadata only, and only the newest 500 |
 
-There are no third-party runtime dependencies. This does not imply the Node runtime or all code is free of vulnerabilities. Keep Node supported and review deployment changes separately.
+## What is left to you
 
-The replay lab stores minimized synthetic order data in local SQLite. A single-tenant order-create policy suppresses duplicate local fulfillment rows, with event completion in the same transaction. This is not authenticated replay defence or exactly-once remote delivery. Do not put network effects in the fault-injection checkpoint callbacks. Read [the replay contract and remaining failure windows](docs/replay-lab.md).
+TLS, rate limiting, monitoring, retention of stored payloads (they are the originals and may hold personal data), file permissions and backups for the database, and a login if anyone but you should reach the dashboard. Anyone who can use this machine can read the database and use the dashboard.
 
-For any future issue report, use sanitized reproduction steps. Do not post real credentials, customer records or account details. A private vulnerability-reporting channel has not been configured for this demonstration.
+## Reporting
+
+Open an issue with steps on synthetic data. Do not post real credentials or customer records.
