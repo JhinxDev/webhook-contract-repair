@@ -4,6 +4,7 @@ import { request } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.mjs';
 import { startReceiver } from '../src/app.mjs';
+import { send } from '../src/send.mjs';
 import { defer, order, post, setup, envFor, tempDb, until, randomHex, SECRETS } from './helpers.mjs';
 
 const done = (store, id, status = 'delivered') => until(() => store.get(id).event.status === status, `${id} ${status}`);
@@ -219,6 +220,43 @@ test('the destination token is sent but never stored or shown, even if echoed ba
   assert.match(shown, /\[redacted\]/);
   assert.doesNotMatch(JSON.stringify(receiver.store.get(body.id).attempts), new RegExp(token));
   for (const secret of Object.values(SECRETS)) assert.doesNotMatch(shown, new RegExp(secret));
+});
+
+test('an echoed token survives no excerpt limit, short body or JSON spelling', async t => {
+  const { createServer } = await import('node:http');
+  // Slashes, plus and equals signs, as in a base64 token.
+  const token = `${randomHex()}/${randomHex()}+=`;
+  let reply;
+  const echo = createServer((req, res) => reply(res));
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve));
+  defer(t, () => { echo.closeAllConnections(); echo.close(); });
+  const answer = async text => {
+    reply = typeof text === 'function' ? text : res => { res.writeHead(422); res.end(text); };
+    return send({ url: `http://127.0.0.1:${echo.address().port}/`, token, body: '{}', timeoutMs: 5000 });
+  };
+  const decoded = text => text.replaceAll('\\/', '/').replace(/\\u([0-9a-f]{4})/gi, (all, hex) => String.fromCharCode(parseInt(hex, 16)));
+  // As PHP, Go, Gson and .NET encoders write these characters.
+  const escaped = text => JSON.stringify(text).replaceAll('/', '\\/').replaceAll('+', '\\u002B').replaceAll('=', '\\u003d');
+  const results = {
+    across: await answer(`${'x'.repeat(590)}${token} tail`),
+    repeated: await answer(token.repeat(40)),
+    short: await answer(`you sent Bearer ${token.slice(0, 70)}`),
+    escaped: await answer(`{"message":${escaped(`you sent ${token}`)}}`),
+    escapedAcross: await answer(`{"message":${escaped(`${'x'.repeat(570)}${token}`)}}`),
+    insideEscape: await answer(`{"message":"you sent ${token.slice(0, 48)}\\u002`),
+    broken: await answer(res => {
+      res.writeHead(500, { 'content-length': '999' });
+      res.write(`Bearer ${token.slice(0, 40)}`, () => setTimeout(() => res.destroy(), 50));
+    })
+  };
+  for (const [name, result] of Object.entries(results)) {
+    const shown = decoded(`${result.excerpt} ${result.detail ?? ''}`);
+    assert.ok(!shown.includes(token.slice(0, 8)) && !shown.includes(token.slice(-8)), name);
+    assert.ok(Buffer.byteLength(result.excerpt) <= 600, name);
+  }
+  assert.equal(results.across.excerpt, `${'x'.repeat(590)}[redacted]`);
+  assert.equal(results.short.excerpt, 'you sent Bearer ');
+  assert.equal(results.escaped.detail, 'HTTP 422: you sent [redacted]');
 });
 
 test('configuration fails closed', () => {
