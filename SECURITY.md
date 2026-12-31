@@ -10,7 +10,7 @@ A portfolio project on synthetic data. Review it against your own requirements b
 | Source without a secret | Closed, and indistinguishable from an unknown one |
 | Dashboard and API | Second port bound to `127.0.0.1`. `Host` checked against DNS rebinding; writes need a JSON content type and a matching `Origin`. Strict Content Security Policy |
 | Outgoing requests | One operator-set destination, https unless loopback, redirects refused, bounded by a timeout |
-| Secrets | From the environment only. The destination token is redacted from stored responses |
+| Secrets | From the environment only. The destination token is redacted from stored responses, and a response that might still hold it is withheld |
 | Display | Payload text is never turned into markup; control characters are stripped from terminal output |
 | Refused requests | Metadata only, and only the newest 500 |
 

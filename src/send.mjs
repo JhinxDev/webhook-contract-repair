@@ -5,8 +5,11 @@
  */
 const EXCERPT_BYTES = 600;
 const RETRYABLE = new Set([408, 425, 429]);
-/** A JSON encoder can write one character of the token in up to six bytes (\u003d). */
-const ESCAPED_BYTES = 6;
+const WITHHELD = '[response withheld: it may contain the destination token]';
+/** A shorter match with the token's start, at the very end of an answer, is ordinary text. */
+const PARTIAL_LENGTH = 4;
+/** This much of the token in another spelling means the answer cannot be kept. */
+const TELLING_LENGTH = 8;
 
 /** At least `limit` bytes of the answer, or all of it. */
 async function readStart(response, limit) {
@@ -29,46 +32,45 @@ async function readStart(response, limit) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** The text as JSON would read it ("\/" is "/"), with the place each character came from. */
-function unescapeJson(text) {
-  let plain = '';
-  const at = [];
-  for (const match of text.matchAll(/\\u([0-9a-fA-F]{4})|\\(["\\/])|[\s\S]/g)) {
-    at.push(match.index);
-    plain += match[1] ? String.fromCharCode(Number.parseInt(match[1], 16)) : match[2] ?? match[0];
-  }
-  at.push(text.length);
-  return { plain, at };
+/** The text with any depth of JSON escaping taken off. Only used to check, never stored. */
+function unmask(text) {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/\\+u([0-9a-fA-F]{4})/g, (all, hex) => String.fromCharCode(Number.parseInt(hex, 16)));
+  } while (text !== previous);
+  // A cut-off escape at the end would hide the partial token before it.
+  return text.replace(/\\+(u[0-9a-fA-F]{0,3})?$/, '').replaceAll('\\', '');
 }
 
-/** Replace every whole echo of the token, in any JSON spelling. */
-function redact(text, token) {
-  const raw = text.replaceAll(token, '[redacted]');
-  const { plain, at } = unescapeJson(raw);
-  let clean = '';
-  let kept = 0;
-  for (let found = plain.indexOf(token); found >= 0; found = plain.indexOf(token, found + token.length)) {
-    clean += `${raw.slice(kept, at[found])}[redacted]`;
-    kept = at[found + token.length];
+/** Could the text still give the token away: all of it, or a long start of it at the end? */
+function mayShow(text, token) {
+  const shown = unmask(text);
+  const secret = unmask(token);
+  if (shown.includes(secret)) return true;
+  for (let length = Math.min(TELLING_LENGTH, secret.length); length < secret.length; length++) {
+    if (shown.endsWith(secret.slice(0, length))) return true;
   }
-  return clean + raw.slice(kept);
+  return false;
 }
 
 /**
  * What is kept of an answer. An API that echoes request headers must not put the
- * token in the database, so it is redacted before the cut (a token across the
- * limit would survive in part), and a partial echo at the very end goes too.
+ * token in the database: redact before the cut (a token across the limit would
+ * survive in part), drop a partial echo at the end, and if some other spelling
+ * of it could remain, keep none of the answer.
  */
 function excerptOf(text, token) {
-  const safe = token ? redact(text, token) : text;
-  let excerpt = Buffer.from(safe).subarray(0, EXCERPT_BYTES).toString('utf8').replace(/\uFFFD+$/, '');
-  if (!token) return excerpt;
-  excerpt = excerpt.replace(/\\(u[0-9a-fA-F]{0,3})?$/, '');
-  const { plain, at } = unescapeJson(excerpt);
-  for (let length = token.length - 1; length > 0; length--) {
-    if (plain.endsWith(token.slice(0, length))) return excerpt.slice(0, at[plain.length - length]);
+  const cut = value => Buffer.from(value).subarray(0, EXCERPT_BYTES).toString('utf8').replace(/\uFFFD+$/, '');
+  if (!token) return cut(text);
+  let excerpt = cut(text.replaceAll(token, '[redacted]').replaceAll(JSON.stringify(token).slice(1, -1), '[redacted]'));
+  for (let length = token.length - 1; length >= PARTIAL_LENGTH; length--) {
+    if (excerpt.endsWith(token.slice(0, length))) {
+      excerpt = excerpt.slice(0, -length);
+      break;
+    }
   }
-  return excerpt;
+  return mayShow(excerpt, token) ? WITHHELD : excerpt;
 }
 
 function retryAfterMs(header, now = Date.now()) {
@@ -94,7 +96,7 @@ export async function send({ url, token, body, headers = {}, timeoutMs }) {
   }
 
   // Read far enough past the limit to see a whole token that starts before it.
-  const limit = EXCERPT_BYTES + (token ? Buffer.byteLength(token) * ESCAPED_BYTES : 0);
+  const limit = EXCERPT_BYTES + (token ? Buffer.byteLength(JSON.stringify(token)) : 0);
   const excerpt = excerptOf(await readStart(response, limit), token);
 
   const { status } = response;

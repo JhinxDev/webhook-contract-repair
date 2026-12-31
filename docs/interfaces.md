@@ -56,7 +56,7 @@ Environment variables only. Invalid values stop the start with a message. `node 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DESTINATION_URL` | required | The only address ever called. https, or http on loopback; no credentials or query |
-| `DESTINATION_TOKEN` | none | Sent as a Bearer token; not stored or shown |
+| `DESTINATION_TOKEN` | none | Sent as a Bearer token; printable ASCII without spaces; not stored or shown |
 | `WEBHOOK_SECRET_SHOP`, `_STRIPE`, `_GITHUB` | none | At least 16 characters. A source without one is closed |
 | `WEBHOOK_SECRET_*_PREVIOUS` | none | Old secret, accepted while you rotate |
 | `WEBHOOK_TOLERANCE_SECONDS` | 300 | Allowed clock difference for timestamped schemes |

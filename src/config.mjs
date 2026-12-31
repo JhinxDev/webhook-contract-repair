@@ -46,6 +46,10 @@ export function loadConfig(env = process.env) {
   const leaseMs = number('WORKER_LEASE_MS', Math.max(timeoutMs * 3, 10_000), 500, 600_000);
   if (leaseMs <= timeoutMs) throw new Error('WORKER_LEASE_MS must be longer than DESTINATION_TIMEOUT_MS');
 
+  // fetch trims header values, so trim here, once: what is sent is then exactly what gets redacted.
+  const token = env.DESTINATION_TOKEN?.trim() || null;
+  if (token && !/^[\x21-\x7e]+$/.test(token)) throw new Error('DESTINATION_TOKEN must be printable ASCII without spaces');
+
   return {
     host: env.HOST || '127.0.0.1',
     port: number('PORT', 4180, 0, 65_535),
@@ -55,7 +59,7 @@ export function loadConfig(env = process.env) {
     toleranceSeconds: number('WEBHOOK_TOLERANCE_SECONDS', 300, 1, 86_400),
     destination: {
       url: env.DESTINATION_URL ? checkDestinationUrl(env.DESTINATION_URL) : null,
-      token: env.DESTINATION_TOKEN || null,
+      token,
       timeoutMs
     },
     retry: {

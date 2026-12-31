@@ -256,7 +256,53 @@ test('an echoed token survives no excerpt limit, short body or JSON spelling', a
   }
   assert.equal(results.across.excerpt, `${'x'.repeat(590)}[redacted]`);
   assert.equal(results.short.excerpt, 'you sent Bearer ');
-  assert.equal(results.escaped.detail, 'HTTP 422: you sent [redacted]');
+  assert.match(results.escaped.excerpt, /withheld/);
+});
+
+test('the destination token is trimmed once, so what is sent is what gets redacted', async t => {
+  const { createServer } = await import('node:http');
+  // Starts with the last letter of the answer, which must not be mistaken for a partial echo.
+  const token = `d${randomHex()}`;
+  let seen;
+  const echo = createServer((req, res) => {
+    seen = req.headers.authorization;
+    res.writeHead(422);
+    res.end(`${seen} was refused`);
+  });
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve));
+  defer(t, () => { echo.closeAllConnections(); echo.close(); });
+  const url = `http://127.0.0.1:${echo.address().port}/`;
+  const load = value => loadConfig(envFor(tempDb(t), url, { DESTINATION_TOKEN: value })).destination;
+
+  const result = await send({ url, token: load(`${token}\r\n`).token, body: '{}', timeoutMs: 5000 });
+  assert.equal(seen, `Bearer ${token}`);
+  assert.equal(result.excerpt, 'Bearer [redacted] was refused');
+  assert.equal(load(`  ${token}\t`).token, token);
+  for (const inside of [' ', '\t', '\n', '\u0007', '\u00e9']) {
+    assert.throws(() => load(`${token}${inside}x`), error => /DESTINATION_TOKEN/.test(error.message) && !error.message.includes(token));
+  }
+});
+
+test('an echo wrapped in more layers of JSON withholds the whole answer', async t => {
+  const { createServer } = await import('node:http');
+  const token = `${randomHex()}/+=`;
+  let reply;
+  const echo = createServer((req, res) => { res.writeHead(422); res.end(reply); });
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve));
+  defer(t, () => { echo.closeAllConnections(); echo.close(); });
+  const slashed = token.replaceAll('/', '\\/');
+  const replies = {
+    nested: JSON.stringify({ message: `upstream said {"auth":"${slashed}"}` }),
+    doubleUnicode: JSON.stringify({ body: JSON.stringify({ auth: token }).replaceAll('/', '\\u002f') }),
+    escapedBackslash: `{"message":"${token.replace('/', '\\u005cu002f')}"}`,
+    cutOff: `{"message":"{\\"auth\\":\\"${token.slice(0, 40)}\\\\u002`
+  };
+  for (const [name, text] of Object.entries(replies)) {
+    reply = text;
+    const result = await send({ url: `http://127.0.0.1:${echo.address().port}/`, token, body: '{}', timeoutMs: 5000 });
+    assert.match(result.excerpt, /^\[response withheld/, name);
+    assert.equal(result.detail, 'HTTP 422', name);
+  }
 });
 
 test('configuration fails closed', () => {
